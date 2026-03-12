@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DHL Vietnam – Country Profile (OpenStreetMap)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <!-- ── RAW DATA (auto-generated from raw_data.xlsx) ──────────────── -->
+  <script src="raw_data.js"></script>
+
+  <style>
+    :root {
+      --postyellow:#FFCC00; --dhl-red:#D40511; --dhl-red-dk:#AA0410;
+      --white:#FFFFFF; --gray-05:#FAFAFA; --gray-10:#F2F2F2;
+      --gray-20:#E3E3E3; --gray-40:#BCBCBC; --gray-60:#919191;
+      --gray-75:#636363; --gray-85:#424242;
+      --text:var(--gray-75); --text-dark:var(--gray-85); --muted:var(--gray-60);
+      --shadow-sm:0 2px 8px rgba(212,5,17,0.08);
+      --shadow-md:0 4px 20px rgba(0,0,0,0.10);
+      --shadow-lg:0 8px 32px rgba(0,0,0,0.12);
+      --transition-fast:0.15s ease; --transition-normal:0.3s ease;
+      --transition-slow:0.5s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Barlow',sans-serif;background:var(--gray-10);color:var(--text);min-height:100vh;overflow-x:hidden;}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;}
+    :focus-visible{outline:3px solid var(--postyellow);outline-offset:2px;}
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header{background:var(--postyellow);height:68px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 3px 16px rgba(212,5,17,0.18);position:relative;z-index:10;}
+    .header-left{display:flex;align-items:center;gap:18px;}
+    .dhl-logo-wrap{height:100%;display:flex;align-items:center;padding:0 16px;}
+    .dhl-logo-img{height:24px;width:auto;object-fit:contain;display:block;}
+    .header-rule{width:1px;height:28px;background:rgba(212,5,17,0.3);flex-shrink:0;}
+    .header-titles{display:flex;flex-direction:column;gap:1px;}
+    .page-title{font-family:'Barlow Condensed',sans-serif;font-size:1.4rem;font-weight:700;color:var(--dhl-red);letter-spacing:0.03em;line-height:1;text-transform:uppercase;}
+    .page-sub{font-family:'Barlow Condensed',sans-serif;font-size:0.68rem;font-weight:600;color:rgba(212,5,17,0.6);letter-spacing:0.18em;text-transform:uppercase;}
+    .header-right{display:flex;align-items:center;gap:10px;}
+    .country-badge{background:var(--dhl-red);color:var(--white);font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;padding:5px 14px;border-radius:4px;box-shadow:0 2px 8px rgba(212,5,17,0.25);}
+    .flag-vn{width:26px;height:17px;background:var(--dhl-red);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--postyellow);flex-shrink:0;box-shadow:0 1px 5px rgba(0,0,0,0.15);}
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    .layout{display:grid;grid-template-columns:300px 260px 1fr;min-height:calc(100vh - 68px);}
+
+    /* ── Map Panel ──────────────────────────────────────────── */
+    .map-panel{background:var(--white);border-right:1px solid var(--gray-20);padding:22px 14px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:0;height:calc(100vh - 68px);overflow:hidden;box-shadow:2px 0 12px rgba(0,0,0,0.04);}
+    .country-profile{background:#fff;padding:18px;border-radius:14px;margin-bottom:18px;box-shadow:0 6px 18px rgba(0,0,0,0.06);border:1px solid #eee;width:100%;transition:transform var(--transition-normal),box-shadow var(--transition-normal);}
+    .country-profile:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.08);}
+    .country-profile-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+    .country-flag-large{font-size:28px;}
+    .country-name{font-family:'Barlow Condensed',sans-serif;font-size:1.2rem;font-weight:700;letter-spacing:.05em;}
+    .country-code{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;}
+    .country-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:10px;}
+    .country-stat{background:#f9f9f9;padding:9px 7px;border-radius:10px;text-align:center;transition:background var(--transition-fast);}
+    .country-stat:hover{background:#f0f0f0;}
+    .cs-label{font-size:0.59rem;text-transform:uppercase;letter-spacing:0.085em;color:var(--muted);}
+    .cs-value{font-size:1rem;font-weight:700;margin-top:3px;}
+    .map-panel-header{width:100%;display:flex;align-items:center;justify-content:space-between;}
+    .map-panel-header h2{font-family:'Barlow Condensed',sans-serif;font-size:0.66rem;letter-spacing:0.22em;text-transform:uppercase;color:var(--dhl-red);font-weight:700;}
+    .map-accent-bar{width:100%;height:2px;background:linear-gradient(90deg,var(--dhl-red) 0%,var(--postyellow) 100%);border-radius:2px;margin:-6px 0 2px;}
+    #vietnam-map{width:100%;flex:1;min-height:0;position:relative;border-radius:10px;overflow:hidden;box-shadow:var(--shadow-sm);border:1px solid var(--gray-20);}
+    #osm-map{width:100%;height:100%;}
+    .map-tooltip{width:100%;font-family:'Barlow Condensed',sans-serif;font-size:0.74rem;letter-spacing:0.06em;color:var(--muted);text-align:center;min-height:2.2em;padding:4px 8px;transition:color 0.2s,background 0.2s;border-radius:6px;}
+    .map-tooltip.lit{color:var(--dhl-red);font-weight:600;background:rgba(212,5,17,0.05);}
+
+    /* ── Profile Panel ──────────────────────────────────────── */
+    .profile-panel{background:var(--gray-05);border-right:1px solid var(--gray-20);padding:22px 16px 16px;position:sticky;top:0;height:calc(100vh - 68px);overflow-y:auto;display:flex;flex-direction:column;}
+    .profile-panel-header{margin-bottom:14px;}
+    .profile-panel-header h2{font-family:'Barlow Condensed',sans-serif;font-size:0.66rem;letter-spacing:0.22em;text-transform:uppercase;color:var(--dhl-red);font-weight:700;}
+    .profile-accent-bar{width:100%;height:2px;background:linear-gradient(90deg,var(--postyellow) 0%,var(--dhl-red) 100%);border-radius:2px;margin-top:8px;}
+    .profile-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0.45;text-align:center;transition:opacity var(--transition-normal);}
+    .profile-empty .empty-icon{width:40px;height:40px;border:2px dashed var(--gray-40);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;animation:pulse 2s infinite;}
+    @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.05);}}
+    .profile-empty p{font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);}
+    .facility-card{display:none;flex-direction:column;gap:14px;}
+    .facility-card.visible{display:flex;animation:slideIn 0.4s ease;}
+    @keyframes slideIn{from{opacity:0;transform:translateX(10px);}to{opacity:1;transform:translateX(0);}}
+    .fc-header{background:var(--dhl-red);border-radius:8px;padding:14px 16px 12px;color:var(--white);}
+    .fc-id{font-family:'Barlow Condensed',sans-serif;font-size:1.35rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;}
+    .fc-name{font-family:'Barlow Condensed',sans-serif;font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.65);margin-top:3px;}
+    .fc-region-pill{display:inline-block;background:rgba(255,204,0,0.25);color:var(--postyellow);font-family:'Barlow Condensed',sans-serif;font-size:0.62rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;padding:3px 8px;border-radius:3px;margin-top:8px;}
+    .fc-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+    .fc-stat{background:var(--white);border:1px solid var(--gray-20);border-radius:8px;padding:11px 12px 10px;position:relative;box-shadow:var(--shadow-sm);transition:transform var(--transition-fast),box-shadow var(--transition-fast);}
+    .fc-stat:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+    .fc-stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--postyellow);}
+    .fc-stat.red-accent::before{background:var(--dhl-red);}
+    .fc-stat-label{font-family:'Barlow Condensed',sans-serif;font-size:0.6rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--muted);margin-bottom:5px;}
+    .fc-stat-value{font-family:'Barlow Condensed',sans-serif;font-size:1.3rem;font-weight:700;color:var(--text-dark);line-height:1;}
+    .fc-stat-unit{font-family:'Barlow Condensed',sans-serif;font-size:0.65rem;color:var(--muted);margin-top:2px;}
+    .fc-stat-delta{display:inline-flex;align-items:center;gap:2px;font-family:'Barlow Condensed',sans-serif;font-size:0.7rem;font-weight:600;padding:2px 5px;border-radius:3px;margin-top:4px;}
+    .delta-up{background:rgba(21,128,61,0.10);color:#15803d;}
+    .delta-down{background:rgba(212,5,17,0.08);color:var(--dhl-red);}
+    .fc-fleet{background:var(--white);border:1px solid var(--gray-20);border-radius:8px;padding:12px 14px;box-shadow:var(--shadow-sm);}
+    .fc-fleet-title{font-family:'Barlow Condensed',sans-serif;font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--dhl-red);margin-bottom:10px;}
+    .fleet-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+    .fleet-bar-row:last-child{margin-bottom:0;}
+    .fleet-bar-label{font-family:'Barlow Condensed',sans-serif;font-size:0.68rem;letter-spacing:0.08em;color:var(--muted);width:68px;flex-shrink:0;text-align:right;}
+    .fleet-bar-track{flex:1;height:6px;background:var(--gray-20);border-radius:3px;overflow:hidden;}
+    .fleet-bar-fill{height:100%;border-radius:3px;transition:width var(--transition-slow);}
+    .bar-van{background:var(--dhl-red);}
+    .bar-shuttle{background:var(--postyellow);}
+    .bar-ebike{background:#4ade80;}
+    .bar-fueled{background:var(--gray-60);}
+    .fleet-bar-count{font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;color:var(--text-dark);width:22px;text-align:right;}
+    .fc-hi-badge{display:none;background:var(--postyellow);border-radius:6px;padding:8px 12px;align-items:center;gap:8px;animation:glow 2s infinite;}
+    @keyframes glow{0%,100%{box-shadow:0 0 5px rgba(255,204,0,0.5);}50%{box-shadow:0 0 15px rgba(255,204,0,0.8);}}
+    .fc-hi-badge.show{display:flex;}
+    .fc-hi-badge-text{font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--dhl-red);}
+    .profile-text-panel{background:var(--white);border:1px solid var(--gray-20);border-radius:8px;padding:12px 14px;box-shadow:var(--shadow-sm);margin-top:2px;}
+    .profile-text-panel h3{font-family:'Barlow Condensed',sans-serif;font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--dhl-red);margin-bottom:8px;}
+    #profile-text-content{font-size:0.78rem;line-height:1.45;color:var(--text);}
+    .fc-coords{font-family:'Barlow Condensed',sans-serif;font-size:0.65rem;color:var(--gray-40);letter-spacing:0.06em;text-align:center;margin-top:12px;}
+
+    /* ── Table Panel ─────────────────────────────────────────── */
+    .table-panel{background:var(--white);padding:24px 28px 80px;overflow-y:auto;}
+    .table-header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;padding-bottom:14px;border-bottom:2px solid var(--postyellow);}
+    .table-header h2{font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-dark);}
+    .dhl-table{width:100%;border-collapse:separate;border-spacing:0;border-radius:8px;overflow:hidden;box-shadow:var(--shadow-md);border:1px solid var(--gray-20);}
+    .dhl-table thead tr{background:var(--postyellow);}
+    .dhl-table thead th{padding:12px 14px;font-family:'Barlow Condensed',sans-serif;font-size:0.78rem;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:var(--dhl-red);text-align:left;border-bottom:3px solid var(--dhl-red);white-space:nowrap;}
+    .dhl-table thead th.num{text-align:center;}
+    .group-row td{background:var(--gray-40);padding:6px 14px;font-family:'Barlow Condensed',sans-serif;font-size:0.65rem;font-weight:700;letter-spacing:0.28em;text-transform:uppercase;color:var(--dhl-red);}
+    .group-dot{display:inline-block;width:6px;height:6px;background:var(--postyellow);border-radius:50%;margin-right:8px;vertical-align:middle;}
+    .data-row{background:var(--white);border-bottom:1px solid var(--gray-20);cursor:pointer;opacity:0;transform:translateX(-14px);transition:opacity 0.4s ease,transform 0.4s ease,background 0.12s,box-shadow 0.12s;}
+    .data-row:nth-child(even){background:var(--gray-05);}
+    .data-row.revealed{opacity:1;transform:translateX(0);}
+    .data-row:hover{background:#FFFBEB !important;box-shadow:inset 3px 0 0 var(--dhl-red);}
+    .data-row.row-active{background:#FFF3CC !important;box-shadow:inset 4px 0 0 var(--postyellow);}
+    .data-row.row-pinned{background:#FFF3CC !important;box-shadow:inset 6px 0 0 var(--dhl-red);}
+    .data-row.row-drilled{background:#FFE8E8 !important;box-shadow:inset 6px 0 0 var(--dhl-red);}
+    .dhl-table td{padding:10px 14px;font-size:0.86rem;text-align:center;color:var(--text);}
+    td.facility-name{text-align:left;font-family:'Barlow Condensed',sans-serif;font-size:0.92rem;font-weight:700;letter-spacing:0.04em;color:var(--text-dark);}
+    td.hi-val{color:var(--dhl-red);font-weight:700;}
+    td.tot{color:var(--text-dark);font-weight:700;font-size:0.9rem;}
+    td.rts{color:var(--muted);font-weight:500;}
+    td.nil{color:var(--gray-40);font-size:0.78rem;}
+
+    /* ── Clickable number cells ──────────────────────────────── */
+    .clickable-num{cursor:pointer;border-radius:4px;padding:3px 8px;transition:background 0.15s,color 0.15s;display:inline-block;font-weight:600;}
+    .clickable-num:hover{background:var(--dhl-red);color:white !important;box-shadow:0 2px 6px rgba(212,5,17,0.3);}
+    .clickable-num.active-filter{background:var(--dhl-red);color:white !important;box-shadow:0 2px 8px rgba(212,5,17,0.4);}
+    td.nil .clickable-num{display:none;}
+
+    /* ── Fleet Tree ──────────────────────────────────────────── */
+    #fleet-tree-container{width:100%;min-height:520px;margin-top:32px;background:white;border-radius:12px;box-shadow:var(--shadow-md);border:1px solid var(--gray-20);overflow:hidden;padding:18px 18px 16px;}
+    #fleet-tree-svg{width:100%;height:auto;display:block;font-family:'Barlow',sans-serif;background:rgb(242,242,242);}
+    .fleet-node rect{fill:rgb(0,100,67);stroke:#0f2540;stroke-width:1.2px;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.10));transition:transform 0.15s ease,fill 0.2s ease;transform-box:fill-box;transform-origin:center;}
+    .fleet-node:hover rect{fill:#4d5257;transform:translateY(-1px);}
+    .fleet-node text{fill:white;font-size:20px;font-weight:600;pointer-events:none;letter-spacing:0.01em;}
+    .node-icon-img{opacity:0.95;}
+    .fleet-node.special rect{fill:var(--postyellow);stroke:var(--dhl-red);stroke-width:1.4px;}
+    .fleet-node.special:hover rect{fill:#FFD633;transform:translateY(-1px);}
+    .fleet-node.special text{fill:var(--dhl-red-dk);font-weight:800;}
+    .fleet-node.clickable-node rect{cursor:pointer;}
+    .fleet-node.tree-drilled rect{stroke:var(--dhl-red) !important;stroke-width:3.5px !important;filter:drop-shadow(0 0 10px rgba(212,5,17,0.7)) !important;}
+    .fleet-link{fill:none;stroke:rgba(74,111,165,0.9);stroke-width:2px;}
+    .fleet-tree-notes{background:#fff;border:1px solid var(--gray-20);border-radius:10px;padding:12px 14px;margin:0 0 14px;box-shadow:var(--shadow-sm);}
+    .fleet-tree-notes .notes-title{font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;letter-spacing:0.18em;text-transform:uppercase;font-weight:800;color:var(--dhl-red);margin-bottom:8px;}
+    .fleet-tree-notes .notes-list{margin-left:18px;color:var(--text);font-size:0.99rem;line-height:1.45;}
+    .fleet-tree-notes .notes-list li{margin:6px 0;}
+    .tree-interaction-hint{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:8px 12px;background:rgba(212,5,17,0.04);border-radius:6px;border-left:3px solid var(--dhl-red);}
+    .tree-interaction-hint span{font-family:'Barlow Condensed',sans-serif;font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--dhl-red);}
+
+    /* ── Detail Drill-Down Panel ─────────────────────────────── */
+    #detail-panel{display:none;margin-top:28px;background:var(--white);border:2px solid var(--dhl-red);border-radius:12px;box-shadow:var(--shadow-lg);overflow:hidden;}
+    #detail-panel.visible{display:block;animation:slideDown 0.3s ease;}
+    @keyframes slideDown{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
+    .detail-panel-head{background:var(--dhl-red);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;}
+    .detail-title-wrap{display:flex;flex-direction:column;gap:3px;}
+    .detail-panel-title{font-family:'Barlow Condensed',sans-serif;font-size:1.05rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--white);}
+    .detail-panel-sub{font-family:'Barlow Condensed',sans-serif;font-size:0.63rem;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.6);}
+    .detail-head-right{display:flex;align-items:center;gap:10px;}
+    .detail-count-badge{background:var(--postyellow);color:var(--dhl-red);font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;padding:4px 12px;border-radius:4px;}
+    .detail-close-btn{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:var(--white);cursor:pointer;padding:5px 14px;border-radius:5px;font-family:'Barlow Condensed',sans-serif;font-size:0.72rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;transition:background 0.15s;}
+    .detail-close-btn:hover{background:rgba(255,255,255,0.28);}
+    .detail-subfilter-bar{background:var(--gray-05);border-bottom:1px solid var(--gray-20);padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+    .sf-label{font-family:'Barlow Condensed',sans-serif;font-size:0.62rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);margin-right:4px;}
+    .sf-pill{font-family:'Barlow Condensed',sans-serif;font-size:0.68rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:4px 10px;border-radius:20px;border:1px solid var(--gray-20);background:var(--white);color:var(--muted);cursor:pointer;transition:all 0.15s;}
+    .sf-pill:hover{border-color:var(--dhl-red);color:var(--dhl-red);}
+    .sf-pill.active{background:var(--dhl-red);color:var(--white);border-color:var(--dhl-red);}
+    .sf-sep{width:1px;height:18px;background:var(--gray-20);margin:0 2px;flex-shrink:0;}
+    .detail-table-wrap{overflow-x:auto;max-height:460px;overflow-y:auto;}
+    .detail-table-wrap::-webkit-scrollbar{width:4px;height:4px;}
+    .detail-table-wrap::-webkit-scrollbar-thumb{background:var(--gray-40);border-radius:2px;}
+    .detail-tbl{width:100%;border-collapse:separate;border-spacing:0;}
+    .detail-tbl thead th{position:sticky;top:0;z-index:2;background:var(--postyellow);padding:9px 12px;font-family:'Barlow Condensed',sans-serif;font-size:0.68rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--dhl-red);text-align:left;border-bottom:2px solid var(--dhl-red);white-space:nowrap;}
+    .detail-tbl tbody tr{border-bottom:1px solid var(--gray-10);transition:background 0.1s;}
+    .detail-tbl tbody tr:nth-child(even){background:var(--gray-05);}
+    .detail-tbl tbody tr:hover{background:#FFFBEB;}
+    .detail-tbl tbody td{padding:8px 12px;font-size:0.82rem;color:var(--text);vertical-align:middle;}
+    .detail-tbl tbody td.mono{font-family:'Barlow Condensed',sans-serif;font-size:0.8rem;letter-spacing:0.04em;}
+    .badge{display:inline-block;padding:2px 8px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;font-size:0.65rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;}
+    .badge-bike{background:rgba(212,5,17,0.10);color:var(--dhl-red);}
+    .badge-van{background:rgba(255,204,0,0.25);color:#8a6c00;}
+    .badge-truck{background:rgba(0,100,67,0.12);color:#006443;}
+    .badge-fueled{background:rgba(145,145,145,0.18);color:#3d3d3d;}
+    .badge-ebike{background:rgba(74,222,128,0.2);color:#166534;}
+    .badge-leasing{background:rgba(99,102,241,0.12);color:#4338ca;}
+    .badge-owned{background:rgba(34,197,94,0.12);color:#15803d;}
+    .badge-long{background:rgba(21,128,61,0.10);color:#15803d;}
+    .badge-mid{background:rgba(255,204,0,0.2);color:#8a6c00;}
+    .badge-short{background:rgba(212,5,17,0.10);color:var(--dhl-red);}
+    .badge-na{background:var(--gray-10);color:var(--muted);}
+    .mileage-cell{color:var(--dhl-red);font-weight:600;font-family:'Barlow Condensed',sans-serif;}
+    .detail-summary-bar{background:var(--gray-05);border-top:2px solid var(--postyellow);padding:12px 20px;display:flex;gap:0;align-items:stretch;flex-wrap:wrap;}
+    .summary-stat{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 20px;border-right:1px solid var(--gray-20);}
+    .summary-stat:last-child{border-right:none;}
+    .summary-stat-val{font-family:'Barlow Condensed',sans-serif;font-size:1.15rem;font-weight:700;color:var(--dhl-red);}
+    .summary-stat-lbl{font-family:'Barlow Condensed',sans-serif;font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);}
+
+    @keyframes spin{to{transform:rotate(360deg);}}
+    @media(max-width:960px){.layout{grid-template-columns:1fr;}.map-panel,.profile-panel{position:relative;height:340px;}header{padding:0 16px;}}
+    @media print{header,.map-panel,.profile-panel{display:none;}.table-panel{padding:0;}}
+    .leaflet-control-attribution{font-family:'Barlow Condensed',sans-serif !important;letter-spacing:.06em;}
+  </style>
+</head>
+<body>
+
+<header role="banner">
+  <div class="header-left">
+    <div class="dhl-logo-wrap">
+      <img src="https://www.dhl.com/content/dam/dhl/global/core/images/logos/dhl-logo.svg" alt="DHL Company Logo" class="dhl-logo-img"/>
+    </div>
+    <div class="header-rule" aria-hidden="true"></div>
+    <div class="header-titles">
+      <span class="page-title">Country Profile</span>
+      <span class="page-sub">Fleet &amp; Facility Overview</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="country-badge">Vietnam</span>
+    <div class="flag-vn" aria-label="Vietnam Flag">★</div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- MAP PANEL -->
+  <aside class="map-panel" role="complementary" aria-label="Map Panel">
+    <div class="country-profile">
+      <div class="country-profile-header">
+        <div class="country-flag-large" aria-hidden="true">🇻🇳</div>
+        <div>
+          <div class="country-name">Vietnam</div>
+          <div class="country-code">APEC</div>
+        </div>
+      </div>
+      <div class="country-stats" role="list">
+        <div class="country-stat" role="listitem"><div class="cs-label">Total Facilities</div><div class="cs-value" id="country-facilities">–</div></div>
+        <div class="country-stat" role="listitem"><div class="cs-label">Total Fleet</div><div class="cs-value" id="country-fleet">–</div></div>
+        <div class="country-stat" role="listitem"><div class="cs-label">2025 Total pcs</div><div class="cs-value" id="country-volume">–</div></div>
+        <div class="country-stat" role="listitem"><div class="cs-label">2025 Growth Rate</div><div class="cs-value" id="country-growth">–</div></div>
+      </div>
+    </div>
+    <div class="map-panel-header">
+      <h2>Fleet Locations</h2>
+      <div style="display:flex;align-items:center;gap:5px">
+        <div class="flag-vn" style="width:20px;height:13px;font-size:8px">★</div>
+        <span style="font-family:'Barlow Condensed',sans-serif;font-size:0.62rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase">VNM</span>
+      </div>
+    </div>
+    <div class="map-accent-bar"></div>
+    <div id="vietnam-map" role="application" aria-label="Vietnam Facility Map">
+      <div id="osm-map"></div>
+    </div>
+    <div class="map-tooltip" id="map-tooltip" role="status" aria-live="polite">Hover a row to locate facility</div>
+  </aside>
+
+  <!-- PROFILE PANEL -->
+  <section class="profile-panel" role="complementary" aria-label="Facility Profile">
+    <div class="profile-panel-header">
+      <h2>Facility Profile</h2>
+      <div class="profile-accent-bar"></div>
+    </div>
+    <div class="profile-empty" id="profile-empty">
+      <div class="empty-icon">📍</div>
+      <p>Hover a facility<br>to view profile</p>
+    </div>
+    <div class="facility-card" id="facility-card" role="article" aria-live="polite">
+      <div class="fc-header">
+        <div class="fc-id" id="fc-id">–</div>
+        <div class="fc-name" id="fc-name">–</div>
+        <div class="fc-region-pill" id="fc-region">–</div>
+      </div>
+      <div class="fc-hi-badge" id="fc-hi-badge"><span style="font-size:16px">⭐</span><span class="fc-hi-badge-text">Top Volume Facility</span></div>
+      <div class="fc-stats" role="list">
+        <div class="fc-stat" role="listitem">
+          <div class="fc-stat-label">2025 Total pcs</div>
+          <div class="fc-stat-value" id="fc-volume">–</div>
+          <div class="fc-stat-unit">shipments / day</div>
+          <div class="fc-stat-delta delta-up" id="fc-vol-delta">—</div>
+        </div>
+        <div class="fc-stat red-accent" role="listitem">
+          <div class="fc-stat-label">Growth Rate</div>
+          <div class="fc-stat-value" id="fc-growth">–</div>
+          <div class="fc-stat-unit">year on year</div>
+          <div class="fc-stat-delta delta-up" id="fc-growth-delta">—</div>
+        </div>
+        <div class="fc-stat" role="listitem">
+          <div class="fc-stat-label">Total Fleet</div>
+          <div class="fc-stat-value" id="fc-fleet-total">–</div>
+          <div class="fc-stat-unit">vehicles</div>
+        </div>
+        <div class="fc-stat red-accent" role="listitem">
+          <div class="fc-stat-label">Active Routes</div>
+          <div class="fc-stat-value" id="fc-routes">–</div>
+          <div class="fc-stat-unit">daily routes</div>
+        </div>
+      </div>
+      <div class="fc-fleet">
+        <div class="fc-fleet-title">Fleet Breakdown</div>
+        <div class="fleet-bar-row"><span class="fleet-bar-label">PuD Van</span><div class="fleet-bar-track"><div class="fleet-bar-fill bar-van" id="bar-van" style="width:0%"></div></div><span class="fleet-bar-count" id="cnt-van">—</span></div>
+        <div class="fleet-bar-row"><span class="fleet-bar-label">Shuttle</span><div class="fleet-bar-track"><div class="fleet-bar-fill bar-shuttle" id="bar-shuttle" style="width:0%"></div></div><span class="fleet-bar-count" id="cnt-shuttle">—</span></div>
+        <div class="fleet-bar-row"><span class="fleet-bar-label">E-bike</span><div class="fleet-bar-track"><div class="fleet-bar-fill bar-ebike" id="bar-ebike" style="width:0%"></div></div><span class="fleet-bar-count" id="cnt-ebike">—</span></div>
+        <div class="fleet-bar-row"><span class="fleet-bar-label">Fueled bike</span><div class="fleet-bar-track"><div class="fleet-bar-fill bar-fueled" id="bar-fueled" style="width:0%"></div></div><span class="fleet-bar-count" id="cnt-fueled">—</span></div>
+      </div>
+      <div class="profile-text-panel">
+        <h3>Operational Notes</h3>
+        <p id="profile-text-content">Hover a facility to see operational insights.</p>
+      </div>
+      <div class="fc-coords" id="fc-coords"></div>
+    </div>
+  </section>
+
+  <!-- TABLE PANEL -->
+  <main class="table-panel" role="main">
+    <div class="table-header">
+      <h2>Facility Fleet Distribution</h2>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="font-size:.68rem;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:.06em;display:flex;align-items:center;gap:6px;">
+          <span style="width:8px;height:8px;background:var(--dhl-red);border-radius:50%;display:inline-block"></span>
+          Highlighted = top volume
+        </div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-size:.68rem;letter-spacing:.06em;color:var(--muted);border-left:1px solid var(--gray-20);padding-left:14px;display:flex;align-items:center;gap:5px;">
+          <span style="color:var(--dhl-red);font-weight:700;">↓ Click</span> row or number to drill-down
+        </div>
+      </div>
+    </div>
+
+    <table class="dhl-table" role="table" aria-label="Facility Fleet Distribution Table">
+      <thead>
+        <tr>
+          <th scope="col">Facility</th>
+          <th scope="col" class="num">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+              <img src="./assets/van.svg" alt="" style="width:30px;height:42px;object-fit:contain"/>
+              <span style="font-size:.6rem;font-weight:700;color:var(--dhl-red)">PuD Van</span>
+            </div>
+          </th>
+          <th scope="col" class="num">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+              <img src="./assets/truck.png" alt="" style="width:60px;height:42px;object-fit:contain"/>
+              <span style="font-size:.6rem;font-weight:700;color:var(--dhl-red)">Shuttle/Sweeper</span>
+            </div>
+          </th>
+          <th scope="col" class="num">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+              <img src="https://cdn-icons-png.flaticon.com/512/2972/2972185.png" alt="" style="width:30px;height:22px;object-fit:contain"/>
+              <span style="font-size:.6rem;font-weight:700;color:var(--dhl-red)">E-bike</span>
+            </div>
+          </th>
+          <th scope="col" class="num">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+              <img src="./assets/bike.png" alt="" style="width:60px;height:42px;object-fit:contain;opacity:.55"/>
+              <span style="font-size:.6rem;font-weight:700;color:var(--dhl-red)">Fueled bike</span>
+            </div>
+          </th>
+          <th scope="col" class="num">Total</th>
+          <th scope="col" class="num">Routes</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+
+    <!-- FLEET TREE -->
+    <div id="fleet-tree-container">
+      <h3 style="font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;color:var(--dhl-red);margin-bottom:8px;letter-spacing:0.04em;">
+        Country Fleet Structure Overview
+      </h3>
+      <div class="tree-interaction-hint">
+        <span>🖱 Click any node to filter the fleet detail table below · Click again to collapse</span>
+      </div>
+      <div class="fleet-tree-notes" role="note">
+        <div class="notes-title">PLANNING</div>
+        <ul class="notes-list">
+          <b>Replacement &amp; Service models.</b>
+          <li>Replacement all fuel bikes to new E-bike phase-by-phase, first batch about 20 e-bike - Datbike brand.</li>
+          <li>Local BCA for 8 Vinfast E-vans.</li>
+          <li>For the shuttle/sweeper/feeder, explore the business models</li>
+          <ul>
+            <p>Model 1: Mixing pay-per-trip model and DHL-controled dedicated service (trucks/vans) which provided by 3rd party</p>
+            <p>Model 2: Explore the pay-per-trip model to apply 100% to our shuttle/feeder/sweeper</p>
+            <p>Model 3: DHL staff and 3rd party vehicles</p>
+          </ul>
+          <li>Keep the new short-term lease (new vans).</li>
+          <li>Keep the old short-term lease (old vans) to new long-term lease.</li>
+        </ul>
+      </div>
+      <svg id="fleet-tree-svg" role="img" aria-label="Fleet Structure Tree Chart"></svg>
+    </div>
+
+    <!-- DETAIL DRILL-DOWN PANEL -->
+    <div id="detail-panel" role="region" aria-label="Vehicle Detail">
+      <div class="detail-panel-head">
+        <div class="detail-title-wrap">
+          <div class="detail-panel-title" id="detail-panel-title">Fleet Detail</div>
+          <div class="detail-panel-sub" id="detail-panel-sub">Filtered view</div>
+        </div>
+        <div class="detail-head-right">
+          <div class="detail-count-badge" id="detail-count-badge">0 vehicles</div>
+          <button class="detail-close-btn" onclick="closeDetailPanel()">✕ Close</button>
+        </div>
+      </div>
+      <div class="detail-subfilter-bar" id="detail-subfilter-bar"></div>
+      <div class="detail-table-wrap">
+        <table class="detail-tbl" role="table">
+          <thead id="detail-thead"></thead>
+          <tbody id="detail-tbody"></tbody>
+        </table>
+      </div>
+      <div class="detail-summary-bar" id="detail-summary-bar"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+const AppState = {
+  currentFacility:null, pinnedFacility:null,
+  map:null, markers:new Map(),
+  treeSvg:null, treeRoot:null,
+  isInitialized:false, resizeObserver:null,
+  detailContext:null, activeCellEl:null, activeTreeNodeName:null
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  LOCATIONS
+// ═══════════════════════════════════════════════════════════════
+const LOCATIONS = {
+  HANGTW:{coords:[105.814961,21.206764],label:"HANGTW – Hanoi Gateway",region:"Hanoi Region"},
+  HANEHN:{coords:[105.9042,21.0244],label:"HANEHN – Hanoi East Service Center",region:"Hanoi Region"},
+  HANNBD:{coords:[105.778931,21.189461],label:"HANNBD – Noibai Service Center",region:"Hanoi Region"},
+  HANHNC:{coords:[105.7401358,21.046716],label:"HANHNC – Hanoi West Service Center",region:"Hanoi Region"},
+  HANHPD:{coords:[106.672564,20.830118],label:"HANHPD – Haiphong Depot",region:"Hanoi Region"},
+  SGNGTW:{coords:[106.661168,10.808304],label:"SGNGTW – SGN Gateway",region:"Saigon Region"},
+  SGNDND:{coords:[108.19871,16.064969],label:"SGNDND – Danang Depot",region:"Saigon Region"},
+  SGNBQD:{coords:[106.672024,10.967789],label:"SGNBQD – Binhduong Depot",region:"Saigon Region"},
+  SGNNSG:{coords:[106.853161,10.909114],label:"SGNNSG – North Service Center",region:"Saigon Region"},
+  SGNSSS:{coords:[106.681168,10.788304],label:"SGNSSS – South Service Center",region:"Saigon Region"},
+  SGNLQD:{coords:[106.469906,10.886311],label:"SGNLQD – Longan Depot",region:"Saigon Region"},
+  SGNVTD:{coords:[107.0894035,10.3654275],label:"SGNVTD – Vungtau Depot",region:"Saigon Region"}
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+const normDur = r => {
+  const d = (r.duration_lease_contract || '').toLowerCase();
+  if (d.includes('long'))  return 'Long-Term';
+  if (d.includes('short')) return 'Short-Term';
+  if (d.includes('mid'))   return 'Mid-Term';
+  return 'N/A';
+};
+const normUsage = r => (r.usage||'').trim().toUpperCase()==='PUD' ? 'PuD' : (r.usage||'').trim();
+const isOwned   = r => r.company_name === 'Company Owned';
+const isLeasing = r => r.company_name !== 'Company Owned';
+const pad2 = n => n < 10 ? String(n).padStart(2,'0') : String(n);
+const lbl  = (name, n) => `${name}: ${pad2(n)}`;
+
+// ═══════════════════════════════════════════════════════════════
+//  BUILD TABLE DATA FROM RAW_DATA
+// ═══════════════════════════════════════════════════════════════
+const META = {
+  HANGTW:{volume:"2,901,555",growth:"10.9%",volDelta:"—",hi:false,note:"HAN gateway facility processing export shipments for all HAN facilities. Shuttle routing for distance facilities, and between IB/OB Warehouse and ACVS warehouse."},
+  HANEHN:{volume:"804,232",growth:"10.7%",volDelta:"↑ +X%",hi:false,note:"High-density urban delivery Service center eastern area of Hanoi.\nEH25A, EH25B are using two vehicles to PuD and Sweeper/feeder."},
+  HANNBD:{volume:"592,216",growth:"26.9%",volDelta:"↑ +X%",hi:false,note:"Airport-adjacent depot processing key-account customers like Apple, Samsung, Nokia, TAL...\nND10 is using two trucks for Samsung project."},
+  HANHNC:{volume:"287,342",growth:"7.7%",volDelta:"↑ +X%",hi:false,note:"Balanced fleet mix bike/van on suburban route coverage and SME deliveries for west area of Hanoi."},
+  HANHPD:{volume:"285,650",growth:"27.6%",volDelta:"↑ +X%",hi:false,note:"Haiphong depot processing industrial zones, key-customers."},
+  SGNGTW:{volume:"4,802,821",growth:"6.1%",volDelta:"—",hi:false,note:"SGN GTW facility processing export shipments for all SGN facilities."},
+  SGNDND:{volume:"167,989",growth:"6.7%",volDelta:"↑ +X%",hi:false,note:"Danang support depot with lean fleet footprint and regional coverage."},
+  SGNBQD:{volume:"354,297",growth:"5.1%",volDelta:"↑ +X%",hi:false,note:"Binh Duong area - Industrial zones PuD van, heavy weight, IZ..."},
+  SGNNSG:{volume:"927,020",growth:"11.4%",volDelta:"↑ +X%",hi:false,note:"Dong Nai area - Industrial zones PuD van, IZ, heavy weight."},
+  SGNSSS:{volume:"1,778,721",growth:"5%",volDelta:"↑ Top",hi:false,note:"High-volume PuD facility serving Southern Vietnam - Ho Chi Minh city."},
+  SGNLQD:{volume:"259,832",growth:"14.5%",volDelta:"↑ +X%",hi:false,note:"Long An & Tay Ninh area, focusing on Industrial zones."},
+  SGNVTD:{volume:"70,881",growth:"3.29%",volDelta:"↑ +X%",hi:false,note:"Vung Tau depot focusing on Industrial Zones."}
+};
+
+// ── Active routes: extract codes matching 2-3 caps + 1-2 digits + optional cap
+// e.g. EH01, EH25A, HNY1, BQY1, Shuttle+VTY1 → VTY1
+function countActiveRoutes(rows) {
+  return new Set(
+    rows.flatMap(r => r.route ? (r.route.match(/[A-Z]{2,3}\d{1,2}[A-Z]?/g) || []) : [])
+  ).size || null;
+}
+
+function liveStats(id) {
+  const rows = RAW_DATA.filter(r => r.service_center_code === id);
+  return {
+    sw:  rows.filter(r => r.vehicle_type  === 'Van').length        || null,
+    sh:  rows.filter(r => r.vehicle_type  === 'Truck').length      || null,
+    eb:  rows.filter(r => r.vehicle_class === 'E-bike').length     || null,
+    fb:  rows.filter(r => r.vehicle_class === 'Fueled-bike').length|| null,
+    tot: rows.length,
+    rt:  countActiveRoutes(rows)
+  };
+}
+
+const TABLE_DATA = [
+  {group:"HANOI REGION"},
+  ...['HANGTW','HANEHN','HANNBD','HANHNC','HANHPD'].map(id=>({id,...META[id],...liveStats(id)})),
+  {group:"SAIGON REGION"},
+  ...['SGNGTW','SGNDND','SGNBQD','SGNNSG','SGNSSS','SGNLQD','SGNVTD'].map(id=>({id,...META[id],...liveStats(id)}))
+];
+
+const fmt = n => n==null?'—':Number(n).toLocaleString();
+
+// ═══════════════════════════════════════════════════════════════
+//  BUILD TABLE
+// ═══════════════════════════════════════════════════════════════
+function buildTable() {
+  const tbody = document.getElementById('table-body');
+  tbody.innerHTML = '';
+  TABLE_DATA.forEach(r => {
+    if (r.group) {
+      const tr = document.createElement('tr');
+      tr.className = 'group-row';
+      tr.innerHTML = `<td colspan="7"><span class="group-dot"></span>${r.group}</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+    const cell = (val, cls, colType) => {
+      const isNil = val==null;
+      const allCls = [cls, isNil?'nil':''].filter(Boolean).join(' ');
+      if (!isNil && colType) {
+        return `<td class="${allCls}"><span class="clickable-num"
+          data-fac="${r.id}" data-col="${colType}"
+          onclick="handleNumClick(event,'${r.id}','${colType}',this)"
+          title="Show ${colType} vehicles at ${r.id}">${val}</span></td>`;
+      }
+      return `<td class="${allCls}">${isNil?'—':val}</td>`;
+    };
+    const tr = document.createElement('tr');
+    tr.className = 'data-row';
+    tr.dataset.id = r.id;
+    tr.setAttribute('tabindex','0');
+    tr.innerHTML = `
+      <td class="facility-name">${r.id}</td>
+      ${cell(r.sw, r.hi&&r.sw?'hi-val':'', 'Van')}
+      ${cell(r.sh, '', 'Truck')}
+      ${cell(r.eb, r.hi&&r.eb?'hi-val':'', 'E-bike')}
+      ${cell(r.fb, '', 'Fueled-bike')}
+      ${cell(r.tot, 'tot', 'All')}
+      ${r.rt!=null?`<td class="rts">${r.rt}</td>`:`<td class="nil">—</td>`}
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PROFILE CARD
+// ═══════════════════════════════════════════════════════════════
+function showProfile(id) {
+  const row = TABLE_DATA.find(r=>r.id===id);
+  const loc = LOCATIONS[id];
+  if (!row) return;
+  AppState.currentFacility = id;
+  document.getElementById('fc-id').textContent = row.id;
+  const name = loc?.label?.includes('–')?loc.label.split('–')[1].trim():(loc?.label??row.id);
+  document.getElementById('fc-name').textContent = name;
+  document.getElementById('fc-region').textContent = loc?loc.region:'—';
+  document.getElementById('fc-volume').textContent = row.volume||'—';
+  document.getElementById('fc-growth').textContent = row.growth||'—';
+  document.getElementById('fc-routes').textContent = row.rt??'—';
+  document.getElementById('fc-fleet-total').textContent = row.tot??'—';
+  document.getElementById('fc-vol-delta').textContent = row.volDelta||'—';
+  const gEl = document.getElementById('fc-growth-delta');
+  gEl.textContent = row.volDelta||'—';
+  gEl.className = 'fc-stat-delta '+(row.growth&&row.growth.includes('-')?'delta-down':'delta-up');
+  document.getElementById('fc-hi-badge').classList.toggle('show',!!row.hi);
+  const total = row.tot||1;
+  [['van',row.sw],['shuttle',row.sh],['ebike',row.eb],['fueled',row.fb]].forEach(([k,v])=>{
+    const fill=document.getElementById(`bar-${k}`), cnt=document.getElementById(`cnt-${k}`);
+    const pct=v&&total>0?(v/total)*100:0;
+    if(fill)fill.style.width=Math.min(100,pct)+'%';
+    if(cnt)cnt.textContent=v??'—';
+  });
+  document.getElementById('profile-text-content').textContent = row.note||'No operational notes available.';
+  if(loc) document.getElementById('fc-coords').textContent=`${loc.coords[1].toFixed(4)}°N, ${loc.coords[0].toFixed(4)}°E`;
+  else document.getElementById('fc-coords').textContent='';
+  document.getElementById('profile-empty').style.display='none';
+  document.getElementById('facility-card').classList.add('visible');
+}
+function hideProfile() {
+  document.getElementById('facility-card').classList.remove('visible');
+  document.getElementById('profile-empty').style.display='';
+  AppState.currentFacility=null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════════════════════
+function initMap() {
+  if(AppState.map)return;
+  AppState.map = L.map('osm-map',{zoomControl:true,scrollWheelZoom:true,zoomAnimation:true,markerZoomAnimation:true});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(AppState.map);
+  const mg = L.featureGroup().addTo(AppState.map);
+  const sBase={radius:6,color:'#D40511',weight:2,fillColor:'#FFCC00',fillOpacity:0.95};
+  Object.entries(LOCATIONS).forEach(([id,info])=>{
+    const [lon,lat]=info.coords;
+    const marker=L.circleMarker([lat,lon],sBase).addTo(mg);
+    marker.on('mouseover',()=>{if(AppState.pinnedFacility===id)return;resetMarkers();clearRowCls();highlightMarker(id,'hover');document.querySelector(`.data-row[data-id="${id}"]`)?.classList.add('row-active');setTip(id);showProfile(id);});
+    marker.on('mouseout',()=>{if(AppState.pinnedFacility===id)return;afterHover();});
+    marker.on('click',(e)=>{if(e?.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);selectFacility(id,{scrollRow:true,fly:true});});
+    AppState.markers.set(id,marker);
+  });
+  AppState.map.fitBounds(mg.getBounds().pad(0.22));
+  AppState.map.on('click',()=>{AppState.pinnedFacility=null;afterHover();});
+}
+function setTip(id){const info=LOCATIONS[id];const tip=document.getElementById('map-tooltip');tip.textContent=info?info.label:id;tip.classList.toggle('lit',!!info);}
+function resetMarkers(){const s={radius:6,color:'#D40511',weight:2,fillColor:'#FFCC00',fillOpacity:0.95};AppState.markers.forEach(m=>m.setStyle(s));}
+function clearRowCls(){document.querySelectorAll('.data-row').forEach(r=>r.classList.remove('row-active','row-pinned','row-drilled'));}
+function highlightMarker(id,mode){const m=AppState.markers.get(id);if(!m)return;const s={radius:6,color:'#D40511',weight:2,fillColor:'#FFCC00',fillOpacity:0.95};if(mode==='hover')m.setStyle({...s,radius:8,weight:3,fillOpacity:1});if(mode==='pinned')m.setStyle({...s,radius:9,weight:3,fillOpacity:1});m.bringToFront();}
+function afterHover(){resetMarkers();clearRowCls();if(AppState.pinnedFacility){highlightMarker(AppState.pinnedFacility,'pinned');document.querySelector(`.data-row[data-id="${AppState.pinnedFacility}"]`)?.classList.add('row-pinned');setTip(AppState.pinnedFacility);showProfile(AppState.pinnedFacility);}else{const tip=document.getElementById('map-tooltip');tip.textContent='Hover a row to locate facility';tip.classList.remove('lit');hideProfile();}}
+function selectFacility(id,{scrollRow=true,fly=true}={}){if(!id)return;if(AppState.pinnedFacility===id){AppState.pinnedFacility=null;afterHover();return;}AppState.pinnedFacility=id;afterHover();if(scrollRow)document.querySelector(`.data-row[data-id="${id}"]`)?.scrollIntoView({behavior:'smooth',block:'nearest'});const loc=LOCATIONS[id];if(fly&&loc&&AppState.map)AppState.map.flyTo([loc.coords[1],loc.coords[0]],Math.max(AppState.map.getZoom(),9),{duration:0.8});}
+
+// ═══════════════════════════════════════════════════════════════
+//  ROW & CELL INTERACTIONS
+// ═══════════════════════════════════════════════════════════════
+function setupHoverRows(){
+  document.querySelectorAll('.data-row').forEach(tr=>{
+    const id=tr.dataset.id;
+    tr.addEventListener('mouseenter',()=>{if(AppState.pinnedFacility===id)return;resetMarkers();clearRowCls();highlightMarker(id,'hover');tr.classList.add('row-active');setTip(id);showProfile(id);});
+    tr.addEventListener('mouseleave',()=>{if(AppState.pinnedFacility===id)return;afterHover();});
+    tr.addEventListener('click',(e)=>{
+      if(e.target.closest('.clickable-num'))return;
+      selectFacility(id,{scrollRow:false,fly:true});
+      openFacilityDetail(id,'All');
+    });
+    tr.addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectFacility(id,{scrollRow:false,fly:true});openFacilityDetail(id,'All');}});
+  });
+}
+
+function handleNumClick(event, facId, colType, el) {
+  event.stopPropagation();
+  document.querySelectorAll('.clickable-num.active-filter').forEach(e=>e.classList.remove('active-filter'));
+  el.classList.add('active-filter');
+  AppState.activeCellEl = el;
+  openFacilityDetail(facId, colType);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DETAIL PANEL — FACILITY
+// ═══════════════════════════════════════════════════════════════
+function openFacilityDetail(facilityId, colType) {
+  let rows = RAW_DATA.filter(r=>r.service_center_code===facilityId);
+  if (colType==='Van')              rows = rows.filter(r=>r.vehicle_type==='Van');
+  else if (colType==='Truck')       rows = rows.filter(r=>r.vehicle_type==='Truck');
+  else if (colType==='E-bike')      rows = rows.filter(r=>r.vehicle_class==='E-bike');
+  else if (colType==='Fueled-bike') rows = rows.filter(r=>r.vehicle_class==='Fueled-bike');
+
+  const sub = colType==='All'
+    ? `All ${rows.length} vehicles at ${facilityId}`
+    : `${colType} · ${rows.length} vehicles at ${facilityId}`;
+
+  AppState.detailContext = {type:'facility', facilityId, colType, rows, subFilter:null};
+  renderDetailPanel(`${facilityId} — ${colType==='All'?'Full Fleet':colType}`, sub, rows, buildSubFilters(rows));
+  clearRowCls();
+  document.querySelector(`.data-row[data-id="${facilityId}"]`)?.classList.add('row-drilled');
+}
+
+function buildSubFilters(rows) {
+  return {
+    types:     [...new Set(rows.map(r=>r.vehicle_type))].filter(Boolean),
+    classes:   [...new Set(rows.map(r=>r.vehicle_class))].filter(Boolean),
+    durations: [...new Set(rows.map(r=>normDur(r)))].filter(Boolean)
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DETAIL PANEL — TREE
+// ═══════════════════════════════════════════════════════════════
+function openTreeDetail(nodeName, filterFn) {
+  AppState.activeTreeNodeName = nodeName;
+  const rows = RAW_DATA.filter(filterFn);
+  AppState.detailContext = {type:'tree', nodeName, rows, subFilter:null};
+  clearRowCls();
+  document.querySelectorAll('.clickable-num.active-filter').forEach(e=>e.classList.remove('active-filter'));
+  renderDetailPanel(
+    `Tree Filter: ${nodeName}`,
+    `${rows.length} matching vehicles across all facilities`,
+    rows,
+    buildSubFilters(rows)
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DETAIL PANEL — RENDER
+// ═══════════════════════════════════════════════════════════════
+function renderDetailPanel(title, sub, rows, subFilters) {
+  document.getElementById('detail-panel-title').textContent = title;
+  document.getElementById('detail-panel-sub').textContent = sub;
+  document.getElementById('detail-count-badge').textContent = `${rows.length} vehicles`;
+  renderSubFilters(subFilters);
+  renderDetailTable(rows);
+  renderSummaryBar(rows);
+  const panel=document.getElementById('detail-panel');
+  panel.classList.add('visible');
+  setTimeout(()=>panel.scrollIntoView({behavior:'smooth',block:'start'}),80);
+}
+
+function renderSubFilters(sf) {
+  const ctx = AppState.detailContext;
+  const pill = (v, field) =>
+    `<span class="sf-pill ${ctx?.subFilter===v?'active':''}" onclick="applySubFilter('${v}','${field}')">${v}</span>`;
+
+  let html = `<span class="sf-label">Filter:</span>
+    <span class="sf-pill ${!ctx?.subFilter?'active':''}" onclick="applySubFilter(null,null)">All</span>`;
+  if (sf.types?.length)     { html += '<div class="sf-sep"></div>'; html += sf.types.map(v=>pill(v,'vehicle_type')).join(''); }
+  if (sf.classes?.length)   { html += '<div class="sf-sep"></div>'; html += sf.classes.map(v=>pill(v,'vehicle_class')).join(''); }
+  if (sf.durations?.length>1){ html += '<div class="sf-sep"></div>'; html += sf.durations.map(v=>pill(v,'_dur')).join(''); }
+  document.getElementById('detail-subfilter-bar').innerHTML = html;
+}
+
+function applySubFilter(val, field) {
+  if (!AppState.detailContext) return;
+  AppState.detailContext.subFilter = val;
+  AppState.detailContext.subFilterField = field;
+  let rows = AppState.detailContext.rows;
+  if (val && field === '_dur') rows = rows.filter(r => normDur(r) === val);
+  else if (val && field)       rows = rows.filter(r => (r[field]||'N/A') === val);
+  document.getElementById('detail-count-badge').textContent = `${rows.length} vehicles`;
+  renderSubFilters(buildSubFilters(AppState.detailContext.rows));
+  renderDetailTable(rows);
+  renderSummaryBar(rows);
+}
+
+function renderDetailTable(rows) {
+  const COLS=[
+    {k:'service_center_code',l:'Facility',mono:true},
+    {k:'registration_number',l:'Reg. No.',mono:true},
+    {k:'vehicle_brand',l:'Brand'},
+    {k:'vehicle_model',l:'Model'},
+    {k:'vehicle_type',l:'Type',badge:true},
+    {k:'vehicle_class',l:'Class',badge:true},
+    {k:'emission_class',l:'Emission',mono:true},
+    {k:'_dur',l:'Lease Duration',badge:true},
+    {k:'company_name',l:'Ownership'},
+    {k:'total_mileage_week05',l:'Mileage W10 (km)',num:true},
+    {k:'route',l:'Route',mono:true},
+    {k:'pud_by',l:'PuD By'},
+    {k:'in_service_date',l:'In Service',mono:true},
+    {k:'out_of_service_date',l:'Out Service',mono:true},
+  ];
+  document.getElementById('detail-thead').innerHTML=`<tr>${COLS.map(c=>`<th>${c.l}</th>`).join('')}</tr>`;
+  document.getElementById('detail-tbody').innerHTML=rows.map(r=>{
+    const row = {...r, _dur: normDur(r)};
+    return `<tr>${COLS.map(c=>{
+      const v=row[c.k];
+      const nil=v===null||v===undefined||v==='';
+      if(nil&&!c.num)return`<td style="color:var(--gray-40);font-size:.75rem;">—</td>`;
+      if(c.badge)return`<td>${badgeFor(c.k,v)}</td>`;
+      if(c.num)return`<td class="mileage-cell">${Number(v||0).toLocaleString()}</td>`;
+      if(c.mono)return`<td class="mono">${v||'—'}</td>`;
+      return`<td>${v||'—'}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+}
+
+function badgeFor(key,val) {
+  if(key==='vehicle_type'){const m={Bike:'badge-bike',Van:'badge-van',Truck:'badge-truck'};return`<span class="badge ${m[val]||''}">${val}</span>`;}
+  if(key==='vehicle_class'){const m={'Fueled-bike':'badge-fueled','E-bike':'badge-ebike','Leasing':'badge-leasing','Company Owned':'badge-owned'};return`<span class="badge ${m[val]||''}">${val}</span>`;}
+  if(key==='_dur'){const m={'Long-Term':'badge-long','Mid-Term':'badge-mid','Short-Term':'badge-short','N/A':'badge-na'};return`<span class="badge ${m[val]||'badge-na'}">${val}</span>`;}
+  return val||'—';
+}
+
+function renderSummaryBar(rows) {
+  const mileage=rows.reduce((s,r)=>s+(r.total_mileage_week05||0),0);
+  const avg=rows.length?Math.round(mileage/rows.length):0;
+  const bikes=rows.filter(r=>r.vehicle_type==='Bike').length;
+  const vans=rows.filter(r=>r.vehicle_type==='Van').length;
+  const trucks=rows.filter(r=>r.vehicle_type==='Truck').length;
+  const ebikes=rows.filter(r=>r.vehicle_class==='E-bike').length;
+  const facs=new Set(rows.map(r=>r.service_center_code)).size;
+  const stat=(v,l)=>`<div class="summary-stat"><div class="summary-stat-val">${v}</div><div class="summary-stat-lbl">${l}</div></div>`;
+  document.getElementById('detail-summary-bar').innerHTML=
+    stat(rows.length,'Vehicles')+stat(facs,'Facilities')+
+    stat(bikes,'Bikes')+stat(vans,'Vans')+stat(trucks,'Trucks')+stat(ebikes,'E-bikes')+
+    stat(Number(mileage).toLocaleString(),'Total km W10')+stat(Number(avg).toLocaleString(),'Avg km/vehicle');
+}
+
+function closeDetailPanel() {
+  document.getElementById('detail-panel').classList.remove('visible');
+  AppState.detailContext=null; AppState.activeTreeNodeName=null;
+  clearRowCls();
+  if(AppState.activeCellEl){AppState.activeCellEl.classList.remove('active-filter');AppState.activeCellEl=null;}
+  if(AppState.pinnedFacility)document.querySelector(`.data-row[data-id="${AppState.pinnedFacility}"]`)?.classList.add('row-pinned');
+  renderFleetTree();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  COUNTRY TOTALS
+// ═══════════════════════════════════════════════════════════════
+function updateCountryTotals() {
+  const facs=TABLE_DATA.filter(r=>r.id).length;
+  const fleet=TABLE_DATA.filter(r=>r.id).reduce((s,r)=>s+(Number(r.tot)||0),0);
+  document.getElementById('country-facilities').textContent=facs;
+  document.getElementById('country-fleet').textContent=fmt(fleet);
+  document.getElementById('country-volume').textContent='6,751,374';
+  document.getElementById('country-growth').textContent='9%';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BUILD TREE DATA — fully dynamic from RAW_DATA
+// ═══════════════════════════════════════════════════════════════
+function buildTreeData() {
+
+  // SC-level leaf nodes
+  const scNodes = (rows, baseFn) =>
+    [...new Set(rows.map(r => r.service_center_code))].sort().map(sc => {
+      const cnt = rows.filter(r => r.service_center_code === sc).length;
+      return {
+        name: lbl(sc, cnt),
+        _filter: r => baseFn(r) && r.service_center_code === sc
+      };
+    });
+
+  // Usage-level nodes → SC children
+  const usageNodes = (rows, baseFn) =>
+    [...new Set(rows.map(normUsage))].sort().map(u => {
+      const uRows = rows.filter(r => normUsage(r) === u);
+      const uFn   = r => baseFn(r) && normUsage(r) === u;
+      return {
+        name: lbl(u, uRows.length),
+        _filter: uFn,
+        children: scNodes(uRows, uFn)
+      };
+    });
+
+  // Duration-level nodes → Usage → SC children
+  const durationNodes = (rows, baseFn) =>
+    [...new Set(rows.map(normDur))].sort().map(d => {
+      const dRows = rows.filter(r => normDur(r) === d);
+      const dFn   = r => baseFn(r) && normDur(r) === d;
+      return {
+        name: lbl(d, dRows.length),
+        _filter: dFn,
+        children: usageNodes(dRows, dFn)
+      };
+    });
+
+  const bikes  = RAW_DATA.filter(r => r.vehicle_type === 'Bike');
+  const vans   = RAW_DATA.filter(r => r.vehicle_type === 'Van');
+  const trucks = RAW_DATA.filter(r => r.vehicle_type === 'Truck');
+
+  const vansCO    = vans.filter(isOwned);
+  const vansLease = vans.filter(isLeasing);
+  const trucksCO    = trucks.filter(isOwned);
+  const trucksLease = trucks.filter(isLeasing);
+
+  return {
+    name: lbl('Fleet', RAW_DATA.length), iconKey: 'root', _filter: () => true,
+    children: [
+
+      // ── BIKES ─────────────────────────────────────────────────────
+      {
+        name: lbl('Bike', bikes.length), iconKey: 'bike',
+        _filter: r => r.vehicle_type === 'Bike',
+        children: [
+          {
+            name: lbl('E-bike', bikes.filter(r => r.vehicle_class === 'E-bike').length),
+            iconKey: 'ebike',
+            _filter: r => r.vehicle_class === 'E-bike',
+            children: scNodes(bikes.filter(r => r.vehicle_class === 'E-bike'), r => r.vehicle_class === 'E-bike')
+          },
+          {
+            name: lbl('Fueled-bike', bikes.filter(r => r.vehicle_class === 'Fueled-bike').length),
+            iconKey: 'bike',
+            _filter: r => r.vehicle_class === 'Fueled-bike',
+            children: scNodes(bikes.filter(r => r.vehicle_class === 'Fueled-bike'), r => r.vehicle_class === 'Fueled-bike')
+          }
+        ]
+      },
+
+      // ── VANS ──────────────────────────────────────────────────────
+      {
+        name: lbl('Van', vans.length), iconKey: 'van',
+        _filter: r => r.vehicle_type === 'Van',
+        children: [
+          {
+            name: lbl('Company Owned', vansCO.length),
+            _filter: r => r.vehicle_type === 'Van' && isOwned(r),
+            children: usageNodes(vansCO, r => r.vehicle_type === 'Van' && isOwned(r))
+          },
+          {
+            name: lbl('Leasing', vansLease.length),
+            _filter: r => r.vehicle_type === 'Van' && isLeasing(r),
+            children: durationNodes(vansLease, r => r.vehicle_type === 'Van' && isLeasing(r))
+          }
+        ]
+      },
+
+      // ── TRUCKS ────────────────────────────────────────────────────
+      {
+        name: lbl('Truck', trucks.length), iconKey: 'truck',
+        _filter: r => r.vehicle_type === 'Truck',
+        children: [
+          {
+            name: lbl('Company Owned', trucksCO.length),
+            _filter: r => r.vehicle_type === 'Truck' && isOwned(r),
+            children: usageNodes(trucksCO, r => r.vehicle_type === 'Truck' && isOwned(r))
+          },
+          {
+            name: lbl('Leasing', trucksLease.length),
+            _filter: r => r.vehicle_type === 'Truck' && isLeasing(r),
+            children: durationNodes(trucksLease, r => r.vehicle_type === 'Truck' && isLeasing(r))
+          }
+        ]
+      }
+    ]
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FLEET TREE (D3)
+// ═══════════════════════════════════════════════════════════════
+function renderFleetTree() {
+  const container = document.getElementById('fleet-tree-container');
+  const svgEl     = document.getElementById('fleet-tree-svg');
+  if (!container || !svgEl) return;
+
+  const rect   = container.getBoundingClientRect();
+  const width  = Math.max(520, Math.floor(rect.width || 900));
+  const height = Math.max(520, Math.min(900, Math.floor(rect.height || 700)));
+
+  const ICONS = {
+    van:   "./assets/van.svg",
+    truck: "./assets/truck.png",
+    ebike: "https://cdn-icons-png.flaticon.com/512/2972/2972185.png",
+    bike:  "./assets/bike.png",
+    root:  "./assets/truck.png"
+  };
+
+  // Build fresh tree data each render (reflects RAW_DATA)
+  if (!AppState.treeRoot) {
+    AppState.treeRoot = d3.hierarchy(buildTreeData());
+    // Collapse beyond depth 2 by default — user expands to see detail
+    AppState.treeRoot.descendants().forEach(d => {
+      if (d.depth > 2 && d.children) { d._children = d.children; d.children = null; }
+    });
+  }
+
+  if (!AppState.treeSvg) AppState.treeSvg = d3.select(svgEl);
+  const svg = AppState.treeSvg;
+  svg.selectAll("*").remove();
+
+  const NODE_W = 240, NODE_H = 50, ROW_GAP = 72, LEVEL_GAP = 290;
+  const M = {top:24, right:24, bottom:24, left:24};
+
+  const layout = d3.tree().nodeSize([ROW_GAP, LEVEL_GAP]);
+  layout(AppState.treeRoot);
+
+  const nodes = AppState.treeRoot.descendants();
+  const links = AppState.treeRoot.links();
+  const x0 = d3.min(nodes, d => d.x), x1 = d3.max(nodes, d => d.x);
+  const y0 = d3.min(nodes, d => d.y), y1 = d3.max(nodes, d => d.y);
+  const bW = (y1 - y0) + M.left + M.right + NODE_W + 80;
+  const bH = (x1 - x0) + M.top  + M.bottom + NODE_H + 80;
+
+  svg.attr("width", width).attr("height", height)
+     .attr("viewBox", [0, 0, bW, bH])
+     .attr("preserveAspectRatio", "xMidYMid meet");
+
+  const g = svg.append("g").attr("transform", `translate(${M.left - y0 + 8},${M.top - x0 + 8})`);
+
+  const linkGen = d3.linkHorizontal()
+    .source(d => ({x: d.source.y + NODE_W, y: d.source.x}))
+    .target(d => ({x: d.target.y,          y: d.target.x}))
+    .x(p => p.x).y(p => p.y);
+
+  g.selectAll(".fleet-link").data(links).join("path")
+    .attr("class", "fleet-link").attr("d", linkGen);
+
+  const truncate = (s, max=28) => !s ? "" : (s.length > max ? s.slice(0, max-1) + "…" : s);
+
+  const node = g.selectAll(".fleet-node")
+    .data(nodes, d => d.data.name)
+    .join("g")
+    .attr("class", d => {
+      const name = (d.data.name || "").toLowerCase();
+      const isSpec  = name.startsWith("company owned") || name.startsWith("e-bike") || name.startsWith("fueled-bike");
+      const isDrilled = AppState.activeTreeNodeName === d.data.name;
+      const hasFilter = !!d.data._filter;
+      const hasChildren = !!(d.children || d._children);
+      return ["fleet-node",
+        isSpec ? "special" : "",
+        isDrilled ? "tree-drilled" : "",
+        (hasFilter || hasChildren) ? "clickable-node" : ""
+      ].filter(Boolean).join(" ");
+    })
+    .attr("transform", d => `translate(${d.y},${d.x})`)
+    .style("cursor", d => (d.data._filter || d.children || d._children) ? "pointer" : "default")
+    .attr("tabindex", "0").attr("role", "button").attr("aria-label", d => d.data.name);
+
+  node.append("rect")
+    .attr("width", NODE_W).attr("height", NODE_H)
+    .attr("x", 0).attr("y", -NODE_H / 2);
+
+  // Expand/collapse indicator
+  node.filter(d => !!(d.children || d._children)).append("text")
+    .attr("x", NODE_W - 16).attr("dy", "5px")
+    .attr("text-anchor", "middle")
+    .style("font-size", "14px")
+    .style("font-weight", "400")
+    .text(d => d.children ? "▾" : "▸");
+
+  node.filter(d => !!d.data.iconKey).append("image")
+    .attr("class", "node-icon-img")
+    .attr("href", d => ICONS[d.data.iconKey] || ICONS.root)
+    .attr("x", 14).attr("y", -14).attr("width", 28).attr("height", 28)
+    .attr("opacity", d => d.data.iconKey === "bike" ? 0.75 : 0.95);
+
+  node.append("text")
+    .attr("x", d => d.data.iconKey ? 52 : 14).attr("dy", "4px")
+    .text(d => truncate(d.data.name, 30));
+
+  function onNodeClick(event, d) {
+    event.stopPropagation();
+    // Drill-down detail if node has a filter
+    if (d.data._filter) {
+      AppState.activeTreeNodeName = d.data.name;
+      renderFleetTree();
+      openTreeDetail(d.data.name, d.data._filter);
+    }
+    // Expand / collapse children
+    if (d.children) { d._children = d.children; d.children = null; }
+    else if (d._children) { d.children = d._children; d._children = null; }
+    renderFleetTree();
+  }
+
+  node.on("click", onNodeClick)
+      .on("keydown", (e, d) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onNodeClick(e, d); } });
+}
+
+function setupTreeResizeObserver() {
+  const c = document.getElementById('fleet-tree-container');
+  if (!c || AppState.resizeObserver) return;
+  AppState.resizeObserver = new ResizeObserver(() => renderFleetTree());
+  AppState.resizeObserver.observe(c);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  REVEAL
+// ═══════════════════════════════════════════════════════════════
+function setupReveal() {
+  const rows = [...document.querySelectorAll('.data-row')];
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const i = rows.indexOf(e.target);
+        e.target.style.transitionDelay = `${i * 38}ms`;
+        e.target.classList.add('revealed');
+        obs.unobserve(e.target);
+      }
+    });
+  }, {threshold:0.06, rootMargin:'0px 0px -12px 0px'});
+  rows.forEach(r => obs.observe(r));
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════
+function init() {
+  if (AppState.isInitialized) return;
+  buildTable();
+  initMap();
+  setupHoverRows();
+  setupReveal();
+  updateCountryTotals();
+  afterHover();
+  renderFleetTree();
+  setupTreeResizeObserver();
+  window.addEventListener('resize', () => { if (AppState.map) AppState.map.invalidateSize(); });
+  setTimeout(() => { if (AppState.map) AppState.map.invalidateSize(); renderFleetTree(); }, 200);
+  AppState.isInitialized = true;
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+</script>
+</body>
+</html>
